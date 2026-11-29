@@ -42,11 +42,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Parser frontend to use (default: owned for --check, cpython otherwise)",
     )
+    parser.add_argument("--heal", action="store_true", help="Preview a statically checked repair")
+    parser.add_argument("--heal-model", metavar="MODEL", help="Use a local Ollama model for a one-line repair")
+    parser.add_argument("--heal-output", metavar="NEW_FILE", help="Write the checked source to a new file")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if (args.heal_output or args.heal_model) and not args.heal:
+        parser.error("--heal-output and --heal-model require --heal")
+    if args.heal and (args.run or args.run_native or args.compile_native or args.dump or args.viz_ast):
+        parser.error("--heal is a preview mode. Run or compile the reviewed output separately.")
     logger = CompilerLogger(verbose=args.verbose, quiet=args.quiet)
 
     if args.file is None:
@@ -59,6 +67,20 @@ def main(argv: list[str] | None = None) -> int:
         with open(args.file, "r", encoding="utf-8") as handle:
             source = handle.read()
         filename = args.file
+
+    if args.heal:
+        from compiler.repair import repair_diff, repair_source
+
+        try:
+            repaired = repair_source(source, filename, args.frontend or "owned", args.heal_model)
+            if args.heal_output:
+                with open(args.heal_output, "x", encoding="utf-8") as handle:
+                    handle.write(repaired)
+        except (ValueError, OSError) as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        print(repair_diff(source, repaired, filename) if repaired != source else "Source already passes checks.")
+        return 0
 
     if args.check:
         mode = "check"
