@@ -376,3 +376,17 @@ The VM lane already makes it a meaningful Python-subset runtime.
 The native lane already makes it a meaningful compiler backend.
 The next step is not “add random features”.
 The next step is to **prove VM/native agreement, harden the supported subset, and then expand runtime capability deliberately**.
+
+### Preview a source repair
+
+Run `python -m compiler broken.py --heal` to check the file and preview a
+single missing-colon fix. Add `--heal-model MODEL` to ask a locally running
+Ollama instance on port 11434 for a one-line edit when the rule does not apply.
+Use the name of an installed model. It receives the first diagnostic and up to
+seven lines of source around it. A model is optional.
+
+Add `--heal-output reviewed.py` to save the checked source to a new file.
+Review the diff and run the saved file through the VM or native backend as
+usual. Acceptance requires the selected frontend and semantic checks to pass.
+A passing candidate can still change behavior. Repair mode makes one attempt
+and does not diagnose runtime failures.
